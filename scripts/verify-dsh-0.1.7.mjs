@@ -37,6 +37,7 @@
 import { pathToFileURL } from 'node:url'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
+import { readFileSync } from 'node:fs'
 import { Readable } from 'node:stream'
 
 /** 插件根目录（本脚本所在 scripts/ 的上一级）——换机器/换检出位置都不用改脚本。 */
@@ -54,6 +55,18 @@ const check = (label, condition, detail) => {
     console.log(`  ✖ ${label}${detail === undefined ? '' : ` — ${detail}`}`)
   }
 }
+
+// ---------------------------------------------------------------------------
+// 0. 插件清单的 DSH 兼容性预检（engines.dsh 优先，旧版 DSH 读 dsh peer）
+// ---------------------------------------------------------------------------
+console.log('\n[0] 插件清单的 DSH 兼容性预检')
+const compatModule = await import(pathToFileURL(join(DSH_ROOT, 'packages/boot/app-boot/src/plugin-compatibility.ts')).href)
+const manifest = JSON.parse(readFileSync(join(PET_ROOT, 'package.json'), 'utf8'))
+const runtimeVersion = compatModule.getDshRuntimeVersion()
+const compatibilityIssue = compatModule.evaluatePluginCompatibility(manifest, {}, runtimeVersion)
+check(`package.json 声明了 engines.dsh（当前 ${runtimeVersion}）`, typeof manifest.engines?.dsh === 'string')
+check('package.json 通过当前 DSH 的兼容性预检', compatibilityIssue === undefined,
+  compatibilityIssue === undefined ? undefined : JSON.stringify(compatibilityIssue))
 
 // ---------------------------------------------------------------------------
 // 1. 真实 settings 服务的对外 API
@@ -191,6 +204,8 @@ const ctx = {
 const missingStubs = (pet.inject ?? []).filter(name => ctx.get(name) === undefined && ctx[name] === undefined)
 check(`假 ctx 覆盖了 inject 的全部服务（${(pet.inject ?? []).join(', ')}）`, missingStubs.length === 0,
   `缺少桩: ${missingStubs.join(', ')}`)
+check('inject 包含 connection（0.2.x 路由鉴权；0.3.0 由 WebServer 路由 auth 负责）',
+  (pet.inject ?? []).includes('connection'))
 
 let applied = true
 try {
@@ -211,6 +226,9 @@ for (const path of ['/api/whale-balance', '/api/whale-pet/state', '/api/whale-pe
   '/api/whale-pet/settings', '/api/whale-pet/subtree-cost', '/api/whale-pet/weather', '/pet']) {
   check(`注册了路由 ${path}`, routes.some(route => route.path === path))
 }
+check('全部宿主路由显式声明 auth required',
+  routes.length > 0 && routes.every(route => route.auth === 'required'),
+  JSON.stringify(routes.map(route => [route.path, route.auth])))
 
 // ---------------------------------------------------------------------------
 // 3. 端到端：喂子会话用量 → 余额按钮的今日花费 / 子会话费用接口

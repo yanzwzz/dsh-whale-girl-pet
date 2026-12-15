@@ -147,9 +147,11 @@ dsh plugin --profile web add dsh-whale-girl-pet-0.3.0.tgz
 > **⚠️ 改动客户端 bundle 后必须重启 `dsh web`**：DSH 在启动时就把插件的浏览器半侧载入内存，不是每次从磁盘读。只刷新页面看不到新代码。
 > 宿主半侧（路由、计费、`lib/*.js`）同理，任何 `lib/` 下的改动都需要重启进程。
 
-> **🧩 兼容性（0.3.4）**：本版本针对 **DSH 0.1.7-alpha.1** 验证（隔离实例实测：`apply()` 正常激活、`/pet/*` 与全部 `/api/whale-pet/*` 路由 200、真实浏览器里桌宠渲染 + 两枚费用 pill 正常 + 工作/停止动画联动正常 + 控制台零报错）。本次适配的是它同时改掉的三处服务契约。
+> **🧩 兼容性（0.3.12）**：支持 **DSH 0.2.0-rc.1～0.2.x** 与 **0.3.0-rc.1+**（`engines.dsh` 与 DSH `peerDependencies` 均为 `^0.2.0-rc.1 || ^0.3.0-rc.1`；当前 0.3.0-rc.2 通过预检）。DSH 0.3.0 起 WebServer 路由默认要求认证，本版又给 7 条路由显式声明了 `auth: 'required'`；DSH 0.2.x 仍走 Connection 的 `requestRejection`，`connection` 已补进 `inject`，修复 [issue #16](https://github.com/yanzwzz/dsh-whale-girl-pet/issues/16)。宿主 API 已按 0.3.0-rc.2 源码核对，客户端插槽注册未变；[issue #22](https://github.com/yanzwzz/dsh-whale-girl-pet/issues/22)、[issue #24](https://github.com/yanzwzz/dsh-whale-girl-pet/issues/24) 的 DSH 0.3.0 拒绝加载问题由本条解决。
 >
-> **✅ 追加验证：DSH 0.2.0-rc.1 无需改代码**。0.1.7-alpha.1 → 0.2.0-rc.1 之间，本插件真正调用的服务（`dsh-settings`、`dsh-session-projection`、`dsh-jobs`、`dsh-host-webserver`、`dsh-home-paths`、`dsh-session-persistence`、`dsh-shell`、`dsh-sandbox`、`client-locale`、`client-ui-slots`）**源码零改动**（只有 README.i18n / package.json 变更）；`agent/status`、`session/event` 事件名与 `/plugins/<entryId>/client.js` 客户端 bundle 契约均保留；`mode`/`headless`/`executablePath` 等配置字段不变。全套自检（32 项）在 0.2.0-rc.1 检出上通过，故本次只把 `peerDependencies` 的 DSH 范围对齐到 `^0.2.0-rc.1`。
+> **历史验证（0.3.4）**：本版本针对 **DSH 0.1.7-alpha.1** 验证（隔离实例实测：`apply()` 正常激活、`/pet/*` 与全部 `/api/whale-pet/*` 路由 200、真实浏览器里桌宠渲染 + 两枚费用 pill 正常 + 工作/停止动画联动正常 + 控制台零报错）。本次适配的是它同时改掉的三处服务契约。
+>
+> **✅ 追加验证（0.3.5）：DSH 0.2.0-rc.1 无需改代码**。0.1.7-alpha.1 → 0.2.0-rc.1 之间，本插件真正调用的服务（`dsh-settings`、`dsh-session-projection`、`dsh-jobs`、`dsh-host-webserver`、`dsh-home-paths`、`dsh-session-persistence`、`dsh-shell`、`dsh-sandbox`、`client-locale`、`client-ui-slots`）**源码零改动**（只有 README.i18n / package.json 变更）；`agent/status`、`session/event` 事件名与 `/plugins/<entryId>/client.js` 客户端 bundle 契约均保留；`mode`/`headless`/`executablePath` 等配置字段不变。全套自检（32 项）在 0.2.0-rc.1 检出上通过，故本次只把 `peerDependencies` 的 DSH 范围对齐到 `^0.2.0-rc.1`。
 >
 > **⚠️ 0.1.7 的三处破坏性变更（0.3.2 及更早在 0.1.7 上会整体失效）**：
 > 1. **`dsh-settings`**：`SettingsProvider` → `SettingsForms`，**删掉了 `ctx.settings.register()` / `get()`**；
@@ -157,8 +159,8 @@ dsh plugin --profile web add dsh-whale-girl-pet-0.3.0.tgz
 > 3. **`dsh-shell`**：**`run(spec)` → `execute(spec)`**，且 `execute()` 返回的是进程句柄，完整前台结果要再 `await handle.result()`。
 >
 > 老代码在 `apply()` 里抛 `TypeError` → DSH 判定该 entry **"did not activate"** → 表现就是**桌宠整个消失**（连浏览器半侧都不挂）。0.3.3 逐一适配（settings 走 profile 表单模型 + `.volatile()` + `ctx.fiber.config` 解包；jobs 走事件流并保留 old-API 回退；shell 兼容 `execute()/run()` 两条路径），并且**把每段可选功能的装配各自兜住**——以后再有单个 API 漂移，只会丢掉那一个功能（日志一条 warn），不会让桌宠从页面上消失。
-> `package.json` 的 `peerDependencies` 随 DSH 的 alpha 线走（`^0.2.0-rc.1`）：npm/pnpm 的 semver 规则要求 peer 范围里必须点名**同 patch 的预发布版本**才能算满足，所以每次 DSH 换 alpha 线这条范围也要跟着更新。**DSH ≥0.2.0 起这条范围不只是警告**：运行时会在启动前做兼容性预检，范围不满足则该 bundle 被拒绝加载（`skipping profile bundle`，桌宠完全不出现），需在 profile 目录授权 exact-version 豁免或把范围升到当前版本线。
-> 升级后如要跑一遍兼容性自检（**只有源码工作区带 `scripts/`，npm 包里不含**）：`cd D:\deepseek-harness && node --import tsx/esm "<源码工作区>\dsh-whale-pet\scripts\verify-dsh-0.1.7.mjs"`（32 项检查：settings API 形状、`apply()` 激活、inject 全覆盖、零功能跳过、7 条路由、子会话计费端到端、volatile 解包、`/state` 权威 running、jobs 事件流、shell execute/result）。
+> `package.json` 现在同时在 `engines.dsh` 与 DSH `peerDependencies` 里声明支持范围（`^0.2.0-rc.1 || ^0.3.0-rc.1`）：`engines.dsh` 优先，旧版 DSH 仍读 peer 范围。npm/pnpm 的 semver 规则要求 peer 范围里必须点名**同 patch 的预发布版本**才能算满足，所以每次新增 DSH 预发布线都要同步更新。**DSH ≥0.2.0 起预检不满足时该 bundle 会被拒绝加载**（`skipping profile bundle`，桌宠完全不出现），需在 profile 目录授权 exact-version 豁免或把范围升到当前版本线。
+> 升级后如要跑一遍兼容性自检（**只有源码工作区带 `scripts/`，npm 包里不含**）：`cd D:\deepseek-harness && node --import tsx/esm "<源码工作区>\dsh-whale-pet\scripts\verify-dsh-0.1.7.mjs"`（检查清单与当前 DSH 的兼容性、settings API 形状、`apply()` 激活、inject 全覆盖含 `connection`、零功能跳过、7 条路由、路由 `auth: 'required'`、子会话计费端到端、volatile 解包、`/state` 权威 running、jobs 事件流、shell 不再被天气/余额调用等）。
 
 ---
 
@@ -222,10 +224,15 @@ dsh plugin --profile web add dsh-whale-girl-pet-0.3.0.tgz
 
 ## 📝 更新记录
 
+### 0.3.12
+- **🧩 兼容 DSH 0.3.0**：`engines.dsh` 与 DSH `peerDependencies` 改为 `^0.2.0-rc.1 || ^0.3.0-rc.1`（同时覆盖 0.2.x 与 0.3.0-rc.1+；当前 0.3.0-rc.2 通过预检），`react` peer 改为 `^18.2.0 || ^19.0.0`。修复 [issue #22](https://github.com/yanzwzz/dsh-whale-girl-pet/issues/22)、[issue #24](https://github.com/yanzwzz/dsh-whale-girl-pet/issues/24) 中升级 DSH 0.3.0 后 bundle 被 `incompatible-version` 拒绝、桌宠不加载的问题。已按 0.3.0-rc.2 源码核对宿主 API（settings、session projections、sessions/sessionPersistence、jobs、events、agents、webServer 等）与客户端 slot 契约。
+- **🔒 路由鉴权修复 [issue #16](https://github.com/yanzwzz/dsh-whale-girl-pet/issues/16)**：`inject` 补上 `connection`，DSH 0.2.x 的 `/api/whale-*`、`/pet/*` 路由才真正取得到 `connection.requestRejection`（此前 `ctx.get('connection')` 在 isolate 中恒为 undefined，guard 恒为 null）；同时给 7 条路由显式声明 `auth: 'required'`，DSH 0.3.0+ 由 WebServer（authentication-token 提供方）默认准入。`SECURITY.md`、类型声明与自检脚本同步更新；`scripts/verify-dsh-0.1.7.mjs` 新增清单兼容性、`inject` 包含 `connection`、路由 `auth` 声明断言。
+- **🧪 测试**：`npm test` 175 项全过；自检脚本全部通过。
+
 ### 0.3.11
 - **🎛️ 按钮组三态 + 两个气泡开关（来自 [PR #15](https://github.com/yanzwzz/dsh-whale-girl-pet/pull/15)，感谢 @lengqiuqiuqiu）**：`buttonSide` 由 `left/right` 扩成 `left/right/off`（复用字段，旧配置原样生效；非法值归一成 `left`），选「关闭」时整组 ☁️💰🍪📊 不渲染，宠物本体、费用 pill、角标与提示音照旧；头顶气泡拆成 **`bubbleNotice`**（任务完成/失败、回来汇总、天气/余额/喂食、番茄钟等提醒）与 **`bubbleWork`**（干活时逐字打出的工作输出）两个独立开关，默认全开。三个显示项改成订阅设置快照即时生效（值不变不重渲染），关掉时立刻收起在途气泡/看板，重新打开且 Agent 在干活时接回打字机。
 - **💰 账号登录也能查余额**：没配 `DEEPSEEK_API_KEY`（或 Key 失效 401/网络失败）时，`/api/whale-balance` 自动回退到 DSH 登录账号的开放平台钱包（`ctx.deepseekAccount.getBalance()`，充值余额 + 赠金余额合计）；有可用 Key 时行为完全不变。两条路都不通时气泡同时提示"没配 Key / 没登录账号"。
-- **🔒 宿主路由鉴权（安全修复）**：`/api/whale-*`、`/api/whale-balance`、`/pet/*` 每条路由第一行都调 `ctx.connection.requestRejection(req)`（DSH Connection 的 Host/Origin fence 挡 DNS rebinding 与跨站请求、浏览器登录 cookie 鉴权；401/403）。此前这些路由在 DSH 鉴权之外（无 token 也能读余额/用量、POST 改设置）。设置 POST 另加 `application/json` 限定（415）、ops 形态校验（400），并在 `SECURITY.md` 补安全模型说明。
+- **🔒 宿主路由鉴权（安全修复）**：`/api/whale-*`、`/api/whale-balance`、`/pet/*` 每条路由第一行都调 `ctx.connection.requestRejection(req)`（DSH Connection 的 Host/Origin fence 挡 DNS rebinding 与跨站请求、浏览器登录 cookie 鉴权；401/403）。此前这些路由在 DSH 鉴权之外（无 token 也能读余额/用量、POST 改设置）。设置 POST 另加 `application/json` 限定（415）、ops 形态校验（400），并在 `SECURITY.md` 补安全模型说明。（0.3.12 修正：`connection` 当时漏在 `inject` 外，DSH 0.2.x 上 guard 未生效；见 0.3.12 / issue #16。）
 - **🧰 其他**：`lib/types/index.d.ts` 补全 Config 字段（含 `posX/posY/hidden/bubbleNotice/bubbleWork/cost*/notify*`）并修正 `whalePetCost` 命名；中文 README 设置面板概述同步三态按钮组与气泡开关；测试 **175 项**全部通过（新增账号余额 4 项 + 余额整形 5 项 + 路由鉴权/设置 POST 4 项）。
 
 ### 0.3.10
@@ -426,7 +433,7 @@ npm test                          # 跑单测（175 项；scripts/dsh-resolve.mj
 - 确认页面跑的是哪版代码：浏览器控制台打印
   `localStorage.getItem('dsh-whale-pet.dashboard-layout')`，看**记忆版本号**（当前 `v:5`）。
 - 计费口径改动请同步更新 `test/usage.test.mjs` / `test/usage-ledger.test.mjs`；看板布局改动请更新 `test/dashboard-layout.test.mjs`（它用 `vm` 从 `client.js` 里抠出工厂源码来跑，**测的就是线上那份代码**）。
-- **宿主路由鉴权**：`/api/whale-*`、`/api/whale-balance`、`/pet/*` 每条路由的第一行都调 `ctx.connection.requestRejection(req)` —— DSH 的 `webServer` 载体本身不做认证，Host/Origin fence 挡 DNS rebinding 与跨站请求（403）、浏览器登录 cookie 再鉴权（401）。取不到 `connection` 服务（老 DSH / 非 Web composition）时跳过，由所在组合负责。`POST /api/whale-pet/settings` 另要求 `application/json`（否则 415）、64 KiB 上限与 ops 形态校验，最后再交给 DSH settings 按 schema 校验路径和值。
+- **宿主路由鉴权**：7 条路由都显式声明 `auth: 'required'`。DSH 0.3.0+ 由 WebServer 在进入 handler 前按该策略准入（authentication-token 提供方 + Connection 的 Host/Origin fence；匿名请求得到 401/403/503）。DSH 0.2.x 还没有这个字段，由每条 handler 第一行的 `ctx.connection.requestRejection(req)` 兜底；0.3.12 起 `connection` 已在 `inject` 中，guard 能真正取到（issue #16）。拒绝时返回 401/403。`POST /api/whale-pet/settings` 另要求 `application/json`（否则 415）、64 KiB 上限与 ops 形态校验，最后再交给 DSH settings 按 schema 校验路径和值。
 
 ---
 
@@ -447,4 +454,3 @@ npm test                          # 跑单测（175 项；scripts/dsh-resolve.mj
 ## 🎞️ 制作新动画
 
 制作新动画视频请参考 [dsh-pet](https://github.com/PC2005-cloud/dsh-pet)。
-

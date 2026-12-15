@@ -41,20 +41,28 @@ package.
 Reports about a DSH runtime vulnerability itself (not this plugin) should go to
 the DeepSeek Harness project instead.
 
-## Security model for the host routes (from 0.3.11)
+## Security model for the host routes (from 0.3.12)
 
 The host half registers its own HTTP routes on DSH's `webServer`
 (`/api/whale-pet/state`, `/api/whale-pet/settings`, `/api/whale-pet/weather`,
 `/api/whale-pet/usage`, `/api/whale-pet/subtree-cost`, `/api/whale-balance`, and the
-`/pet/*` asset route). DSH's web-server carrier owns no authentication, so every
-route first asks the DSH Connection service for a rejection
-(`ctx.connection.requestRejection(req)`): its Host/Origin fence refuses
-DNS-rebinding and cross-site requests (403), and its browser login cookie
-authenticates the caller (401). Route handlers never execute before that check.
+`/pet/*` asset route). Every route is registered with `auth: 'required'`. On DSH
+0.3.0 and newer the WebServer enforces that requirement before dispatching the
+handler: its `webserver/authorize` admission, completed by the
+`dsh-host-authentication-token` provider through `dsh-client-connection`, checks
+the Host/Origin fence (refusing DNS-rebinding and cross-site requests) and the
+browser login session; unauthenticated requests receive 401/403/503 and never
+reach the plugin handler.
 
-In compositions that provide no `connection` service (older DSH releases, non-Web
-compositions) the check is skipped and the surrounding composition owns the
-route-authentication policy, matching DSH's documented contract.
+DSH 0.2.x predates that route-auth field. There each handler first calls
+`ctx.connection.requestRejection(req)` for the same Host/Origin fence and browser
+session check. From 0.3.12 the plugin declares `connection` in its `inject` list,
+so that guard is actually resolved (previously `ctx.get('connection')` returned
+undefined in the plugin's Cordis isolate and the guard was always null — issue
+#16). Connection removed `requestRejection` in DSH 0.3.0, so the guard returns
+null there by design while the `auth: 'required'` route policy above performs
+the check. Compositions without a `connection` service do not activate the
+plugin because it is a hard inject.
 
 `POST /api/whale-pet/settings` additionally accepts only `application/json`
 (415 otherwise), caps the body at 64 KiB, validates the ops shape, and DSH's

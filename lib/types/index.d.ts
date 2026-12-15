@@ -22,8 +22,9 @@
  *   GET  /api/whale-pet/settings       读设置
  *   POST /api/whale-pet/settings       改设置（ops 补丁；只收 application/json）
  *
- *   每条路由都会先调 DSH Connection 的 `requestRejection`（Host/Origin fence +
- *   浏览器会话认证）；取不到 connection 服务时跳过，由所在组合负责认证策略。
+ *   宿主路由都显式声明 `auth: 'required'`：DSH 0.3.0+ 由 WebServer 完成 Host/Origin
+ *   与会话认证；DSH 0.2.x 不支持该字段时改用 Connection 的 `requestRejection`
+ *   兜底（connection 已在 inject 中声明，修复 issue #16）。
  *
  * ============================================================================
  * @module dsh-whale-girl-pet
@@ -46,6 +47,7 @@ export declare const inject: readonly [
     'sessionProjections',
     'sessions',
     'sessionPersistence',
+    'connection',
 ];
 
 /** 桌宠配置（schema 里的 volatile 字段会出现在 DSH 设置表单里，改完即时生效）。 */
