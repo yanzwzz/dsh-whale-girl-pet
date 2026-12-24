@@ -147,7 +147,7 @@ dsh plugin --profile web add dsh-whale-girl-pet-0.3.0.tgz
 > **⚠️ 改动客户端 bundle 后必须重启 `dsh web`**：DSH 在启动时就把插件的浏览器半侧载入内存，不是每次从磁盘读。只刷新页面看不到新代码。
 > 宿主半侧（路由、计费、`lib/*.js`）同理，任何 `lib/` 下的改动都需要重启进程。
 
-> **🧩 兼容性（0.3.12）**：支持 **DSH 0.2.0-rc.1～0.2.x** 与 **0.3.0-rc.1+**（`engines.dsh` 与 DSH `peerDependencies` 均为 `^0.2.0-rc.1 || ^0.3.0-rc.1`；当前 0.3.0-rc.2 通过预检）。DSH 0.3.0 起 WebServer 路由默认要求认证，本版又给 7 条路由显式声明了 `auth: 'required'`；DSH 0.2.x 仍走 Connection 的 `requestRejection`，`connection` 已补进 `inject`，修复 [issue #16](https://github.com/yanzwzz/dsh-whale-girl-pet/issues/16)。宿主 API 已按 0.3.0-rc.2 源码核对，客户端插槽注册未变；[issue #22](https://github.com/yanzwzz/dsh-whale-girl-pet/issues/22)、[issue #24](https://github.com/yanzwzz/dsh-whale-girl-pet/issues/24) 的 DSH 0.3.0 拒绝加载问题由本条解决。
+> **🧩 兼容性（0.3.13）**：支持 **DSH 0.2.0-rc.1～0.4.x**（`engines.dsh` 与 DSH `peerDependencies` 均为 `^0.2.0-rc.1 || ^0.3.0-rc.1 || ^0.4.0-alpha.1`；当前 0.4.0-alpha.1 通过预检与自检）。DSH 0.3.0 起 WebServer 路由默认要求认证，本版又给 7 条路由显式声明了 `auth: 'required'`；DSH 0.2.x 仍走 Connection 的 `requestRejection`，`connection` 已补进 `inject`，修复 [issue #16](https://github.com/yanzwzz/dsh-whale-girl-pet/issues/16)。宿主 API 已按 0.3.0-rc.2 源码核对，客户端插槽注册未变；[issue #22](https://github.com/yanzwzz/dsh-whale-girl-pet/issues/22)、[issue #24](https://github.com/yanzwzz/dsh-whale-girl-pet/issues/24) 的 DSH 0.3.0 拒绝加载问题由本条解决。
 >
 > **历史验证（0.3.4）**：本版本针对 **DSH 0.1.7-alpha.1** 验证（隔离实例实测：`apply()` 正常激活、`/pet/*` 与全部 `/api/whale-pet/*` 路由 200、真实浏览器里桌宠渲染 + 两枚费用 pill 正常 + 工作/停止动画联动正常 + 控制台零报错）。本次适配的是它同时改掉的三处服务契约。
 >
@@ -159,7 +159,7 @@ dsh plugin --profile web add dsh-whale-girl-pet-0.3.0.tgz
 > 3. **`dsh-shell`**：**`run(spec)` → `execute(spec)`**，且 `execute()` 返回的是进程句柄，完整前台结果要再 `await handle.result()`。
 >
 > 老代码在 `apply()` 里抛 `TypeError` → DSH 判定该 entry **"did not activate"** → 表现就是**桌宠整个消失**（连浏览器半侧都不挂）。0.3.3 逐一适配（settings 走 profile 表单模型 + `.volatile()` + `ctx.fiber.config` 解包；jobs 走事件流并保留 old-API 回退；shell 兼容 `execute()/run()` 两条路径），并且**把每段可选功能的装配各自兜住**——以后再有单个 API 漂移，只会丢掉那一个功能（日志一条 warn），不会让桌宠从页面上消失。
-> `package.json` 现在同时在 `engines.dsh` 与 DSH `peerDependencies` 里声明支持范围（`^0.2.0-rc.1 || ^0.3.0-rc.1`）：`engines.dsh` 优先，旧版 DSH 仍读 peer 范围。npm/pnpm 的 semver 规则要求 peer 范围里必须点名**同 patch 的预发布版本**才能算满足，所以每次新增 DSH 预发布线都要同步更新。**DSH ≥0.2.0 起预检不满足时该 bundle 会被拒绝加载**（`skipping profile bundle`，桌宠完全不出现），需在 profile 目录授权 exact-version 豁免或把范围升到当前版本线。
+> `package.json` 现在同时在 `engines.dsh` 与 DSH `peerDependencies` 里声明支持范围（`^0.2.0-rc.1 || ^0.3.0-rc.1 || ^0.4.0-alpha.1`）：`engines.dsh` 优先，旧版 DSH 仍读 peer 范围。npm/pnpm 的 semver 规则要求 peer 范围里必须点名**同 patch 的预发布版本**才能算满足，所以每次新增 DSH 预发布线都要同步更新。**DSH ≥0.2.0 起预检不满足时该 bundle 会被拒绝加载**（`skipping profile bundle`，桌宠完全不出现），需把范围升到当前版本线（或临时授权 exact-version 豁免）。
 > 升级后如要跑一遍兼容性自检（**只有源码工作区带 `scripts/`，npm 包里不含**）：`cd D:\deepseek-harness && node --import tsx/esm "<源码工作区>\dsh-whale-pet\scripts\verify-dsh-0.1.7.mjs"`（检查清单与当前 DSH 的兼容性、settings API 形状、`apply()` 激活、inject 全覆盖含 `connection`、零功能跳过、7 条路由、路由 `auth: 'required'`、子会话计费端到端、volatile 解包、`/state` 权威 running、jobs 事件流、shell 不再被天气/余额调用等）。
 
 ---
@@ -223,6 +223,9 @@ dsh plugin --profile web add dsh-whale-girl-pet-0.3.0.tgz
 ---
 
 ## 📝 更新记录
+
+### 0.3.13
+- **🧩 兼容 DSH 0.4.0-alpha.1**：`engines.dsh` 与五个 DSH `peerDependencies` 追加 `|| ^0.4.0-alpha.1`，其余运行时逻辑未改。对照 `v0.3.0-rc.4`（13 项）与 `v0.4.0-alpha.1`（11 项）升级指南无命中项；DSH 兼容性预检、`npm test` 175 项与 `scripts/verify-dsh-0.1.7.mjs` 自检全过，0.4.0-alpha.1 实际启用后宿主 `pet` 与四个客户端槽位均为 active。
 
 ### 0.3.12
 - **🧩 兼容 DSH 0.3.0**：`engines.dsh` 与 DSH `peerDependencies` 改为 `^0.2.0-rc.1 || ^0.3.0-rc.1`（同时覆盖 0.2.x 与 0.3.0-rc.1+；当前 0.3.0-rc.2 通过预检），`react` peer 改为 `^18.2.0 || ^19.0.0`。修复 [issue #22](https://github.com/yanzwzz/dsh-whale-girl-pet/issues/22)、[issue #24](https://github.com/yanzwzz/dsh-whale-girl-pet/issues/24) 中升级 DSH 0.3.0 后 bundle 被 `incompatible-version` 拒绝、桌宠不加载的问题。已按 0.3.0-rc.2 源码核对宿主 API（settings、session projections、sessions/sessionPersistence、jobs、events、agents、webServer 等）与客户端 slot 契约。
